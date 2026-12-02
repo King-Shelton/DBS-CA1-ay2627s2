@@ -219,6 +219,86 @@ CALL public.delete_comment(2, 999);
 
 
 -- ============================================
+-- DASHBOARD: get_sale_order_summary
+-- Parameters in order: start date, end date, gender, product type,
+-- age group, status, group by, sort by, sort direction.
+-- NULL means "don't filter on this".
+-- (Ages are worked out from today's date, so the age group numbers
+-- below were right in Dec 2026 and can move as birthdays pass.)
+-- ============================================
+
+-- top selling product types from completed orders, highest revenue first.
+-- totals on every row: 23 orders, $2499.40, 13 buyers, $108.67 average
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, NULL, NULL, NULL, 'COMPLETED', 'product_type', 'revenue', 'DESC');
+
+-- best selling single products by units sold
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, NULL, NULL, NULL, 'COMPLETED', 'product', 'units_sold', 'DESC');
+
+-- sales per month across every status, newest month first
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, NULL, NULL, NULL, NULL, 'month', 'group', 'DESC');
+
+-- spending per age group: 25-34, 35-44, Under 25
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, NULL, NULL, NULL, 'COMPLETED', 'age_group', 'group', 'ASC');
+
+-- average order value per member, highest first
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, NULL, NULL, NULL, 'COMPLETED', 'member', 'avg_order_value', 'DESC');
+
+-- several filters at once: women, Feb to Mar 2025, latest buyer first.
+-- 5 members, 5 orders, $651.10
+SELECT * FROM public.get_sale_order_summary(
+    '2025-02-01', '2025-03-31', 'F', NULL, NULL, 'COMPLETED', 'member', 'last_order', 'DESC');
+
+-- men aged 35-44 buying insulated bottles: 4 orders, $292.20
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, 'M', 'Insulated Bottle', '35-44', 'COMPLETED', 'gender', 'order_count', 'ASC');
+
+-- lower case and extra spaces in the group, sort and direction are fine
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, NULL, NULL, NULL, NULL, ' Gender ', 'revenue', 'desc');
+
+-- nothing matches: empty table, not an error
+SELECT * FROM public.get_sale_order_summary(
+    '2030-01-01', '2030-12-31', NULL, NULL, NULL, NULL, 'product', 'revenue', 'DESC');
+
+-- should fail: "The start date can't be after the end date."
+SELECT * FROM public.get_sale_order_summary(
+    '2025-05-01', '2025-01-01', NULL, NULL, NULL, NULL, 'product', 'revenue', 'DESC');
+
+-- should fail: "Gender must be M or F."
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, 'X', NULL, NULL, NULL, 'product', 'revenue', 'DESC');
+
+-- should fail: "That product type doesn't exist."
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, NULL, 'Teapot', NULL, NULL, 'product', 'revenue', 'DESC');
+
+-- should fail: "Age group must be Under 25, 25-34, 35-44 or 45 and above."
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, NULL, NULL, '60-70', NULL, 'product', 'revenue', 'DESC');
+
+-- should fail: "Status must be COMPLETED, PACKING or CANCELLED."
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, NULL, NULL, NULL, 'SHIPPED', 'product', 'revenue', 'DESC');
+
+-- should fail: "You can group by product, product_type, age_group, gender, month or member."
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, NULL, NULL, NULL, NULL, 'country', 'revenue', 'DESC');
+
+-- should fail: "You can sort by group, order_count, units_sold, revenue, avg_order_value, buyer_count or last_order."
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, NULL, NULL, NULL, NULL, 'product', 'price', 'DESC');
+
+-- should fail: "Sort direction must be ASC or DESC."
+SELECT * FROM public.get_sale_order_summary(
+    NULL, NULL, NULL, NULL, NULL, NULL, 'product', 'revenue', 'UP');
+
+
+-- ============================================
 -- TIDY UP
 -- A rolled back INSERT still uses up an id, so put both counters
 -- back to where the sample data left them.
